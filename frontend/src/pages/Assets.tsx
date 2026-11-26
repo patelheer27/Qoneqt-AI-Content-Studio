@@ -131,14 +131,8 @@ export default function Assets() {
   const [subtitleBg, setSubtitleBg] = useState<'translucent' | 'solid' | 'none'>('translucent');
   const [subtitlePosition, setSubtitlePosition] = useState<'bottom' | 'center' | 'top'>('bottom');
 
-  // Script Modal state (AI generator & Custom script)
+  // Custom Script Modal state
   const [showScriptModal, setShowScriptModal] = useState(false);
-  const [scriptModalTab, setScriptModalTab] = useState<'ai' | 'custom'>('ai');
-  const [aiTopic, setAiTopic] = useState('');
-  const [aiTone, setAiTone] = useState('Inspiring');
-  const [isGeneratingScript, setIsGeneratingScript] = useState(false);
-  const [generatedAiScenes, setGeneratedAiScenes] = useState<Array<{ scene_index: number; headline: string; text: string }>>([]);
-  const [rewritingSceneIndex, setRewritingSceneIndex] = useState<number | null>(null);
   const [bulkScript, setBulkScript] = useState('');
 
   // Scene Preview Modal
@@ -219,12 +213,10 @@ export default function Assets() {
           image_url: img.url,
           image_path: img.file_path,
           filename: img.filename,
-          subject: img.subject || '',
           width: img.width,
           height: img.height,
           size_kb: img.file_size ? Math.round(img.file_size / 1024) : img.size_kb,
-          headline: img.suggested_headline || `Scene ${scenes.length + idx + 1}`,
-          text: img.suggested_script || `Scene ${scenes.length + idx + 1}: Captivating visual moment.`,
+          text: '',
           duration: 4.0,
           motion_type: 'camera',
           camera_motion: CAMERA_MOTIONS[idx % CAMERA_MOTIONS.length].id,
@@ -281,98 +273,6 @@ export default function Assets() {
       next[index] = { ...next[index], ...patch };
       return next;
     });
-  };
-
-  // Auto infer topic from uploaded scenes if aiTopic is empty
-  const getSuggestedTopic = () => {
-    if (scenes.length === 0) return '';
-    const validSubjects = scenes.map(s => s.subject?.trim()).filter(Boolean);
-    if (validSubjects.length > 0) {
-      return validSubjects[0]!;
-    }
-    const names = scenes.map(s => {
-      const fn = s.filename || '';
-      const noExt = fn.replace(/\.[^/.]+$/, '');
-      const clean = noExt.replace(/^[a-f0-9]{8,16}_/, '').replace(/[_\W]+/g, ' ').trim();
-      return clean;
-    }).filter(n => n && !n.toLowerCase().startsWith('temp') && !/^(image|img|\d+)$/i.test(n));
-    return names.length > 0 ? names[0].charAt(0).toUpperCase() + names[0].slice(1) : 'Iconic Visual Story';
-  };
-
-  const handleGenerateAiScript = async (topicOverride?: string) => {
-    if (scenes.length === 0) {
-      alert('Please upload one or more images first.');
-      return;
-    }
-    const topicToUse = topicOverride || aiTopic.trim() || getSuggestedTopic();
-    setIsGeneratingScript(true);
-    try {
-      const res = await imageToVideoApi.generateScript({
-        topic: topicToUse,
-        tone: aiTone,
-        scenes_count: scenes.length,
-        images_info: scenes.map((s, i) => ({
-          filename: s.filename,
-          scene_index: i + 1,
-          subject: s.subject || '',
-        })),
-      });
-
-      if (res && res.scenes && res.scenes.length > 0) {
-        setGeneratedAiScenes(res.scenes);
-        if (!aiTopic && res.topic) {
-          setAiTopic(res.topic);
-        }
-      }
-    } catch (err: any) {
-      alert('Failed to generate AI script. Please check your topic or try again.');
-    } finally {
-      setIsGeneratingScript(false);
-    }
-  };
-
-  const applyGeneratedAiScript = () => {
-    if (!generatedAiScenes || generatedAiScenes.length === 0) return;
-    setScenes(prev =>
-      prev.map((sc, i) => {
-        if (i < generatedAiScenes.length) {
-          return {
-            ...sc,
-            text: generatedAiScenes[i].text,
-            headline: generatedAiScenes[i].headline || sc.headline,
-          };
-        }
-        return sc;
-      })
-    );
-    setShowScriptModal(false);
-  };
-
-  const handleRewriteSingleScene = async (sceneIdx: number) => {
-    if (sceneIdx < 0 || sceneIdx >= scenes.length) return;
-    const targetScene = scenes[sceneIdx];
-    setRewritingSceneIndex(sceneIdx);
-    try {
-      const res = await imageToVideoApi.rewriteSceneScript({
-        scene_index: sceneIdx + 1,
-        current_text: targetScene.text || '',
-        topic: aiTopic || getSuggestedTopic(),
-        subject: targetScene.subject || '',
-        tone: aiTone,
-        filename: targetScene.filename,
-      });
-
-      if (res && res.text) {
-        updateScene(sceneIdx, {
-          text: res.text,
-          headline: res.headline || targetScene.headline,
-        });
-      }
-    } catch (err) {
-      console.warn('Failed to rewrite scene script:', err);
-    } finally {
-      setRewritingSceneIndex(null);
-    }
   };
 
   // Distribute bulk script into scenes
@@ -451,7 +351,7 @@ export default function Assets() {
 
     try {
       const payload = {
-        title: `Image-to-Video - ${new Date().toLocaleDateString()}`,
+        title: `Visual Storyboard - ${new Date().toLocaleDateString()}`,
         aspect_ratio: aspectRatio,
         resolution: resolution,
         scenes: scenes.map(s => ({
@@ -541,13 +441,13 @@ export default function Assets() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-gray-100">
         <div>
           <div className="flex items-center gap-3">
-            <h2 className="text-3xl font-black text-gray-900 tracking-tight">Image-to-Video</h2>
+            <h2 className="text-3xl font-black text-gray-900 tracking-tight">Visual Storyboard</h2>
             <span className="px-2.5 py-0.5 text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 rounded-full">
-              Automated Motion Pipeline
+              Step-by-Step Story Builder
             </span>
           </div>
           <p className="text-sm font-medium text-gray-500 mt-1">
-            Transform photos into cinematic videos with AI living motion, narration, synchronized subtitles, and transitions.
+            1. Upload your images first &rarr; 2. Add a script to each image &rarr; 3. Build your video with voice narration &amp; subtitles.
           </p>
         </div>
 
@@ -596,8 +496,8 @@ export default function Assets() {
                   key={ratio}
                   onClick={() => setAspectRatio(ratio)}
                   className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${aspectRatio === ratio
-                      ? 'bg-white text-blue-700 shadow-sm'
-                      : 'text-gray-500 hover:text-gray-900'
+                    ? 'bg-white text-blue-700 shadow-sm'
+                    : 'text-gray-500 hover:text-gray-900'
                     }`}
                 >
                   {ratio === '16:9' ? '16:9 Landscape' : ratio === '9:16' ? '9:16 Portrait' : '1:1 Square'}
@@ -614,8 +514,8 @@ export default function Assets() {
                   key={res}
                   onClick={() => setResolution(res)}
                   className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${resolution === res
-                      ? 'bg-white text-blue-700 shadow-sm'
-                      : 'text-gray-500 hover:text-gray-900'
+                    ? 'bg-white text-blue-700 shadow-sm'
+                    : 'text-gray-500 hover:text-gray-900'
                     }`}
                 >
                   {res}
@@ -665,14 +565,14 @@ export default function Assets() {
       {/* Generated Video Ready & Player Card */}
       {isJobCompleted && currentVideoUrl && (
         <div className="bg-gradient-to-br from-emerald-50 via-teal-50 to-blue-50 border-2 border-emerald-300 rounded-3xl p-6 shadow-xl flex flex-col md:flex-row items-center gap-6">
-          <div className="w-full md:w-96 rounded-2xl overflow-hidden shadow-2xl border-2 border-emerald-200 bg-black aspect-video flex items-center justify-center relative">
+          <div className="rounded-2xl overflow-hidden shadow-2xl border-2 border-emerald-200 bg-transparent flex items-center justify-center relative shrink-0 max-w-md">
             <video
               key={currentVideoUrl}
               src={currentVideoUrl}
               controls
               playsInline
               autoPlay
-              className="w-full h-full object-contain"
+              className="max-h-[440px] w-auto max-w-full rounded-2xl block"
             />
           </div>
           <div className="flex-1 space-y-3">
@@ -783,35 +683,6 @@ export default function Assets() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setScriptModalTab('ai');
-                    if (!aiTopic) setAiTopic(getSuggestedTopic());
-                    setShowScriptModal(true);
-                  }}
-                  disabled={scenes.length === 0}
-                  className="flex items-center gap-1.5 text-xs font-bold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 px-3.5 py-1.5 rounded-lg shadow-xs transition-all cursor-pointer disabled:opacity-40"
-                  title="Generate engaging scene scripts and subtitles with AI"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Generate Script with AI</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setScriptModalTab('custom');
-                    setShowScriptModal(true);
-                  }}
-                  disabled={scenes.length === 0}
-                  className="flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg border border-blue-200 transition-colors cursor-pointer disabled:opacity-40"
-                  title="Enter or paste your own custom script"
-                >
-                  <Type className="w-3.5 h-3.5" />
-                  <span>Custom Script (Paste / Write)</span>
-                </button>
-
-                <button
-                  type="button"
                   onClick={() => fileInputRef.current?.click()}
                   className="flex items-center gap-1 text-xs font-bold text-gray-700 bg-white hover:bg-gray-50 border border-gray-200 px-3 py-1.5 rounded-lg shadow-2xs transition-colors cursor-pointer"
                 >
@@ -820,47 +691,30 @@ export default function Assets() {
               </div>
             </div>
 
-            {/* Script Choice Quick Banner */}
+            {/* Workflow Step Guide Banner */}
             {scenes.length > 0 && (
-              <div className="bg-gradient-to-r from-purple-50 via-blue-50 to-indigo-50 border border-purple-100 rounded-xl p-3 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
+              <div className="bg-blue-50/60 border border-blue-100 rounded-xl p-3 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-purple-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <Sparkles className="w-4 h-4" />
+                  <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Type className="w-4 h-4" />
                   </div>
                   <div>
                     <h5 className="text-xs font-black text-gray-900">
-                      {scenes.length} Images Uploaded for Scripting & Video
+                      {scenes.length} {scenes.length === 1 ? 'Image' : 'Images'} Ready &mdash; Next: Add Your Script
                     </h5>
                     <p className="text-[11px] text-gray-600">
-                      Let AI craft personalized narration for each image, or provide your own custom script.
+                      Write your narration directly in each scene below, or paste a multi-line script to fill all scenes at once, then click Generate Video.
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setScriptModalTab('ai');
-                      if (!aiTopic) setAiTopic(getSuggestedTopic());
-                      setShowScriptModal(true);
-                    }}
-                    className="flex items-center gap-1.5 text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 px-3 py-1.5 rounded-lg shadow-xs cursor-pointer transition-colors"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Generate with AI
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setScriptModalTab('custom');
-                      setShowScriptModal(true);
-                    }}
-                    className="flex items-center gap-1.5 text-xs font-bold text-gray-700 bg-white hover:bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-lg shadow-2xs cursor-pointer transition-colors"
-                  >
-                    <Type className="w-3.5 h-3.5" />
-                    Write My Own Script
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowScriptModal(true)}
+                  className="flex items-center gap-1.5 text-xs font-bold text-blue-700 bg-white hover:bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-lg shadow-2xs cursor-pointer transition-colors shrink-0"
+                >
+                  <Type className="w-3.5 h-3.5" />
+                  Paste Script for All Scenes
+                </button>
               </div>
             )}
 
@@ -878,8 +732,8 @@ export default function Assets() {
                   <div
                     key={scene.id}
                     className={`bg-white rounded-2xl border transition-all p-5 shadow-sm ${activeSceneIndex === idx
-                        ? 'border-blue-500 ring-2 ring-blue-100'
-                        : 'border-gray-100 hover:border-gray-200'
+                      ? 'border-blue-500 ring-2 ring-blue-100'
+                      : 'border-gray-100 hover:border-gray-200'
                       }`}
                     onClick={() => setActiveSceneIndex(idx)}
                   >
@@ -953,58 +807,21 @@ export default function Assets() {
 
                       {/* Scene Configurations: Text, Motion & Transition */}
                       <div className="flex-1 space-y-3.5">
-                        {/* Image Subject Field */}
-                        <div>
-                          <div className="flex items-center justify-between mb-1">
-                            <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
-                              <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                              Image Subject / Landmark (e.g. Sardar Vallabhbhai Patel Statue)
-                            </label>
-                            <span className="text-[10px] text-gray-400">Used by AI to generate tailored scene script</span>
-                          </div>
-                          <input
-                            type="text"
-                            value={scene.subject || ''}
-                            onChange={(e) => updateScene(idx, { subject: e.target.value })}
-                            placeholder="e.g. Sardar Vallabhbhai Patel Statue (Statue of Unity)..."
-                            className="w-full text-xs font-medium px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                          />
-                        </div>
-
                         {/* Narration Script Text */}
                         <div>
                           <div className="flex items-center justify-between mb-1">
                             <label className="block text-xs font-bold text-gray-700">
-                              Scene Script & Subtitle Text
+                              Scene Script &amp; Subtitle Text
                             </label>
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] text-gray-400 font-medium">
-                                {scene.text ? `${scene.text.trim().split(/\s+/).length} words (~${Math.max(2, Math.round(scene.text.trim().split(/\s+/).length / 3))}s)` : '0 words'}
-                              </span>
-                              <button
-                                type="button"
-                                disabled={rewritingSceneIndex === idx}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleRewriteSingleScene(idx);
-                                }}
-                                className="flex items-center gap-1 text-[10px] font-bold text-purple-600 hover:text-purple-700 bg-purple-50 hover:bg-purple-100 px-2 py-0.5 rounded-md border border-purple-200 transition-colors cursor-pointer disabled:opacity-50"
-                                title="Rewrite and polish this scene's script with AI"
-                              >
-                                {rewritingSceneIndex === idx ? (
-                                  <RefreshCw className="w-3 h-3 animate-spin text-purple-600" />
-                                ) : (
-                                  <Sparkles className="w-3 h-3 text-purple-600" />
-                                )}
-                                <span>AI Rewrite</span>
-                              </button>
-                            </div>
+                            <span className="text-[10px] text-gray-400 font-medium">
+                              {scene.text ? `${scene.text.trim().split(/\s+/).length} words (~${Math.max(2, Math.round(scene.text.trim().split(/\s+/).length / 3))}s)` : '0 words'}
+                            </span>
                           </div>
                           <textarea
                             value={scene.text}
                             onChange={(e) => updateScene(idx, { text: e.target.value })}
                             rows={2}
-                            placeholder="Enter the voiceover script and subtitle for this scene..."
+                            placeholder="Write your script / voiceover narration for this image..."
                             className="w-full text-xs font-medium p-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none resize-none"
                           />
                         </div>
@@ -1076,8 +893,8 @@ export default function Assets() {
                                         type="button"
                                         onClick={() => updateScene(idx, { ai_intensity: lvl })}
                                         className={`px-2 py-0.5 rounded uppercase text-[9px] cursor-pointer ${scene.ai_intensity === lvl
-                                            ? 'bg-orange-500 text-white font-extrabold'
-                                            : 'bg-gray-200 text-gray-600'
+                                          ? 'bg-orange-500 text-white font-extrabold'
+                                          : 'bg-gray-200 text-gray-600'
                                           }`}
                                       >
                                         {lvl}
@@ -1167,16 +984,26 @@ export default function Assets() {
             {voiceEnabled && (
               <div className="space-y-4 pt-2 border-t border-gray-100">
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-2">
-                    Select Voice Narration Style
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-xs font-bold text-gray-700">
+                      Select Voice Narration Style
+                    </label>
+                    {customAudioUrl && (
+                      <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                        Disabled (Custom audio active)
+                      </span>
+                    )}
+                  </div>
                   <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
+                      disabled={Boolean(customAudioUrl)}
                       onClick={() => setSelectedVoice('en-US-JennyNeural')}
-                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col gap-1 ${selectedVoice === 'en-US-JennyNeural'
-                          ? 'border-pink-500 bg-pink-50/60 ring-2 ring-pink-100 shadow-xs'
-                          : 'border-gray-200 bg-gray-50/70 hover:bg-gray-100'
+                      className={`p-3 rounded-xl border text-left transition-all flex flex-col gap-1 ${customAudioUrl
+                          ? 'opacity-45 cursor-not-allowed border-gray-200 bg-gray-100'
+                          : selectedVoice === 'en-US-JennyNeural'
+                            ? 'cursor-pointer border-pink-500 bg-pink-50/60 ring-2 ring-pink-100 shadow-xs'
+                            : 'cursor-pointer border-gray-200 bg-gray-50/70 hover:bg-gray-100'
                         }`}
                     >
                       <div className="flex items-center justify-between">
@@ -1184,7 +1011,7 @@ export default function Assets() {
                           <span className="w-2.5 h-2.5 rounded-full bg-pink-500 inline-block"></span>
                           Female Voice
                         </span>
-                        {selectedVoice === 'en-US-JennyNeural' && (
+                        {!customAudioUrl && selectedVoice === 'en-US-JennyNeural' && (
                           <Check className="w-3.5 h-3.5 text-pink-600" />
                         )}
                       </div>
@@ -1193,10 +1020,13 @@ export default function Assets() {
 
                     <button
                       type="button"
+                      disabled={Boolean(customAudioUrl)}
                       onClick={() => setSelectedVoice('en-US-GuyNeural')}
-                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col gap-1 ${selectedVoice === 'en-US-GuyNeural'
-                          ? 'border-blue-500 bg-blue-50/60 ring-2 ring-blue-100 shadow-xs'
-                          : 'border-gray-200 bg-gray-50/70 hover:bg-gray-100'
+                      className={`p-3 rounded-xl border text-left transition-all flex flex-col gap-1 ${customAudioUrl
+                          ? 'opacity-45 cursor-not-allowed border-gray-200 bg-gray-100'
+                          : selectedVoice === 'en-US-GuyNeural'
+                            ? 'cursor-pointer border-blue-500 bg-blue-50/60 ring-2 ring-blue-100 shadow-xs'
+                            : 'cursor-pointer border-gray-200 bg-gray-50/70 hover:bg-gray-100'
                         }`}
                     >
                       <div className="flex items-center justify-between">
@@ -1204,7 +1034,7 @@ export default function Assets() {
                           <span className="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block"></span>
                           Male Voice
                         </span>
-                        {selectedVoice === 'en-US-GuyNeural' && (
+                        {!customAudioUrl && selectedVoice === 'en-US-GuyNeural' && (
                           <Check className="w-3.5 h-3.5 text-blue-600" />
                         )}
                       </div>
@@ -1231,24 +1061,39 @@ export default function Assets() {
 
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">
-                    Or Upload Custom Voice Audio
+                    Or Upload Custom Voice Audio (Voice Cloning)
                   </label>
-                  <input
-                    ref={audioInputRef}
-                    type="file"
-                    accept="audio/mp3,audio/wav,audio/m4a"
-                    className="text-xs text-gray-500 file:mr-2 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files[0]) {
-                        handleCustomAudioUpload(e.target.files[0]);
-                      }
-                    }}
-                  />
-                  {customAudioUrl && (
-                    <div className="mt-2 text-[11px] font-bold text-emerald-600 flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Custom audio uploaded & linked
-                    </div>
-                  )}
+                  <p className="text-[11px] text-gray-400 mb-1.5">
+                    Your scene scripts will be spoken using the voice from your uploaded audio.
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={audioInputRef}
+                      type="file"
+                      accept="audio/*,audio/mpeg,.mp3,.mpeg,.mpg,.mpga,.wav,.m4a,.ogg,.aac,.flac,.webm"
+                      className="flex-1 min-w-0 text-xs text-gray-500 file:mr-2 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files[0]) {
+                          handleCustomAudioUpload(e.target.files[0]);
+                        }
+                      }}
+                    />
+                    {customAudioUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCustomAudioUrl(null);
+                          setCustomAudioPath(null);
+                          if (audioInputRef.current) audioInputRef.current.value = '';
+                        }}
+                        className="p-1.5 text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 rounded-lg border border-red-200 transition-colors cursor-pointer shrink-0"
+                        title="Remove custom audio"
+                        aria-label="Remove custom audio"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
@@ -1326,8 +1171,8 @@ export default function Assets() {
                         type="button"
                         onClick={() => setSubtitleColor(p.color)}
                         className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer ${subtitleColor.toUpperCase() === p.color.toUpperCase()
-                            ? 'border-purple-600 bg-purple-50 text-purple-700 ring-1 ring-purple-400'
-                            : 'border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100'
+                          ? 'border-purple-600 bg-purple-50 text-purple-700 ring-1 ring-purple-400'
+                          : 'border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100'
                           }`}
                       >
                         <span className="w-2.5 h-2.5 rounded-full border border-black/20" style={{ backgroundColor: p.color }}></span>
@@ -1354,8 +1199,8 @@ export default function Assets() {
                           type="button"
                           onClick={() => setSubtitlePosition(pos)}
                           className={`py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer capitalize text-center ${subtitlePosition === pos
-                              ? 'bg-purple-600 text-white shadow-xs'
-                              : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                            ? 'bg-purple-600 text-white shadow-xs'
+                            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
                             }`}
                         >
                           {pos === 'top' ? 'Top' : pos === 'center' ? 'Center' : 'Bottom'}
@@ -1416,10 +1261,10 @@ export default function Assets() {
                     {/* Subtitle Positioning Container: accurately placed at Top, Center, or Bottom */}
                     <div
                       className={`w-full flex justify-center transition-all duration-300 ease-out z-10 ${subtitlePosition === 'top'
-                          ? 'mt-1 mb-auto'
-                          : subtitlePosition === 'center'
-                            ? 'my-auto'
-                            : 'mt-auto mb-1'
+                        ? 'mt-1 mb-auto'
+                        : subtitlePosition === 'center'
+                          ? 'my-auto'
+                          : 'mt-auto mb-1'
                         }`}
                     >
                       <span
@@ -1434,10 +1279,10 @@ export default function Assets() {
                             : '0px 1px 2px rgba(0,0,0,0.6)',
                         }}
                         className={`inline-block px-3.5 py-1.5 rounded-lg text-center max-w-[92%] transition-all duration-200 ${subtitleBg === 'translucent'
-                            ? 'bg-black/70 backdrop-blur-md border border-white/20 shadow-lg'
-                            : subtitleBg === 'solid'
-                              ? 'bg-neutral-950 border border-white/30 shadow-xl'
-                              : ''
+                          ? 'bg-black/70 backdrop-blur-md border border-white/20 shadow-lg'
+                          : subtitleBg === 'solid'
+                            ? 'bg-neutral-950 border border-white/30 shadow-xl'
+                            : ''
                           }`}
                       >
                         Sample Synchronized Subtitle Preview
@@ -1485,8 +1330,8 @@ export default function Assets() {
                         }
                       }}
                       className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${isSelected
-                          ? 'border-emerald-500 bg-emerald-50/60 shadow-xs'
-                          : 'border-gray-100 hover:bg-gray-50'
+                        ? 'border-emerald-500 bg-emerald-50/60 shadow-xs'
+                        : 'border-gray-100 hover:bg-gray-50'
                         }`}
                     >
                       <div className="overflow-hidden pr-2 flex items-center gap-2.5">
@@ -1521,7 +1366,7 @@ export default function Assets() {
         </div>
       </div>
 
-      {/* Script & Narration Studio Modal (AI Generation & Custom User Script Facility) */}
+      {/* Custom Script Modal (Paste & Distribute to Scenes) */}
       {showScriptModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
@@ -1529,11 +1374,11 @@ export default function Assets() {
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <div>
                 <h3 className="text-lg font-black text-gray-900 flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-purple-600" />
-                  Script & Narration Studio
+                  <Type className="w-5 h-5 text-blue-600" />
+                  Custom Scene Script
                 </h3>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Generate high-retention narration with AI or enter your own custom script.
+                  Write or paste your own script. Each line will be assigned to its corresponding image scene.
                 </p>
               </div>
               <button
@@ -1545,204 +1390,28 @@ export default function Assets() {
               </button>
             </div>
 
-            {/* Mode Switch Tabs: AI Script vs Custom Script */}
-            <div className="flex bg-gray-100 p-1 rounded-xl gap-1">
-              <button
-                type="button"
-                onClick={() => setScriptModalTab('ai')}
-                className={`flex-1 py-2 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${scriptModalTab === 'ai'
-                    ? 'bg-white text-purple-700 shadow-xs'
-                    : 'text-gray-600 hover:text-gray-900'
-                  }`}
-              >
-                <Sparkles className="w-3.5 h-3.5 text-purple-600" />
-                ✨ AI Script Generator
-              </button>
-              <button
-                type="button"
-                onClick={() => setScriptModalTab('custom')}
-                className={`flex-1 py-2 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${scriptModalTab === 'custom'
-                    ? 'bg-white text-blue-700 shadow-xs'
-                    : 'text-gray-600 hover:text-gray-900'
-                  }`}
-              >
-                <Type className="w-3.5 h-3.5 text-blue-600" />
-                📝 Provide Custom Script
-              </button>
-            </div>
-
-            {/* Tab 1: AI Script Generation */}
-            {scriptModalTab === 'ai' && (
-              <div className="space-y-4 overflow-y-auto pr-1 flex-1">
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">
-                    Video Topic, Theme or Prompt
+            <div className="space-y-3 overflow-y-auto pr-1 flex-1">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-bold text-gray-700">
+                    Enter or Paste Your Script
                   </label>
-                  <input
-                    type="text"
-                    value={aiTopic}
-                    onChange={(e) => setAiTopic(e.target.value)}
-                    placeholder="e.g., Great Standing Buddha Statue - Peace, Wisdom and Compassion..."
-                    className="w-full text-xs font-medium p-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-purple-500 focus:outline-none"
-                  />
-                  {getSuggestedTopic() && (
-                    <div className="flex items-center gap-1.5 mt-1.5 text-[11px] text-gray-500">
-                      <span>Suggested from uploaded images:</span>
-                      <button
-                        type="button"
-                        onClick={() => setAiTopic(getSuggestedTopic())}
-                        className="text-purple-600 font-bold hover:underline cursor-pointer"
-                      >
-                        "{getSuggestedTopic()}"
-                      </button>
-                    </div>
-                  )}
+                  <span className="text-[10px] font-semibold text-blue-600">
+                    {bulkScript.split('\n').filter(l => l.trim()).length} lines entered for {scenes.length} scenes
+                  </span>
                 </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">
-                      Narration Tone
-                    </label>
-                    <select
-                      value={aiTone}
-                      onChange={(e) => setAiTone(e.target.value)}
-                      className="w-full text-xs font-semibold bg-gray-50 border border-gray-200 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer"
-                    >
-                      <option value="Inspiring">Inspiring & Uplifting</option>
-                      <option value="Educational">Educational & Informative</option>
-                      <option value="Cinematic">Cinematic & Dramatic</option>
-                      <option value="Storytelling">Storytelling & Narrative</option>
-                      <option value="Promotional">Energetic & Promotional</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">
-                      Scene Count
-                    </label>
-                    <div className="p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-700 flex items-center justify-between">
-                      <span>{scenes.length} Scenes</span>
-                      <span className="text-[10px] text-purple-600 font-bold">~4s per scene</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Scene-Specific Image Subjects */}
-                {scenes.length > 0 && (
-                  <div className="space-y-2 border border-purple-100 rounded-xl p-3 bg-purple-50/40">
-                    <div className="flex items-center justify-between">
-                      <label className="block text-xs font-bold text-gray-800">
-                        Scene Image Subjects (AI generates script specifically for each image)
-                      </label>
-                      <span className="text-[10px] text-purple-700 font-bold">{scenes.length} Scenes</span>
-                    </div>
-                    <div className="space-y-2 max-h-36 overflow-y-auto pr-1">
-                      {scenes.map((sc, i) => (
-                        <div key={sc.id} className="flex items-center gap-2.5 bg-white p-2 rounded-lg border border-purple-100 shadow-2xs">
-                          <img
-                            src={resolveMediaUrl(sc.image_url)}
-                            alt={sc.filename}
-                            className="w-9 h-9 object-cover rounded-md border border-gray-200 shrink-0"
-                          />
-                          <span className="shrink-0 text-[11px] font-bold text-gray-700">
-                            Scene {i + 1}:
-                          </span>
-                          <input
-                            type="text"
-                            value={sc.subject || ''}
-                            onChange={(e) => updateScene(i, { subject: e.target.value })}
-                            placeholder="e.g. Sardar Vallabhbhai Patel Statue (Statue of Unity)..."
-                            className="flex-1 text-xs px-2.5 py-1 bg-gray-50 border border-gray-200 rounded-md focus:bg-white focus:ring-1 focus:ring-purple-500 focus:outline-none"
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  disabled={isGeneratingScript || scenes.length === 0}
-                  onClick={() => handleGenerateAiScript()}
-                  className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  {isGeneratingScript ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                      Generating narration script with AI...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-4 h-4" />
-                      {generatedAiScenes.length > 0 ? 'Regenerate Script with AI' : 'Generate Script with AI'}
-                    </>
-                  )}
-                </button>
-
-                {/* Generated Scenes Preview */}
-                {generatedAiScenes.length > 0 && (
-                  <div className="space-y-3 pt-2 border-t border-gray-100">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-black text-gray-800">
-                        Generated Script Preview ({generatedAiScenes.length} scenes)
-                      </span>
-                      <span className="text-[10px] text-gray-500">
-                        You can edit any line before applying
-                      </span>
-                    </div>
-
-                    <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
-                      {generatedAiScenes.map((item, idx) => (
-                        <div key={idx} className="p-3 bg-purple-50/50 rounded-xl border border-purple-100 space-y-1.5">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-black text-purple-900">
-                              Scene {item.scene_index || idx + 1}: {item.headline || `Image ${idx + 1}`}
-                            </span>
-                          </div>
-                          <textarea
-                            value={item.text}
-                            onChange={(e) => {
-                              const updated = [...generatedAiScenes];
-                              updated[idx] = { ...updated[idx], text: e.target.value };
-                              setGeneratedAiScenes(updated);
-                            }}
-                            rows={2}
-                            className="w-full text-xs font-medium p-2 bg-white border border-purple-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-purple-500 resize-none"
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                <p className="text-[11px] text-gray-500 mb-2">
+                  Write each scene narration on a new line. Each line will automatically be placed into your uploaded scenes in order.
+                </p>
+                <textarea
+                  value={bulkScript}
+                  onChange={(e) => setBulkScript(e.target.value)}
+                  rows={8}
+                  placeholder={`Scene 1 script...\nScene 2 script...\nScene 3 script...`}
+                  className="w-full text-xs font-medium p-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
               </div>
-            )}
-
-            {/* Tab 2: Custom User Script */}
-            {scriptModalTab === 'custom' && (
-              <div className="space-y-3 overflow-y-auto pr-1 flex-1">
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-bold text-gray-700">
-                      Enter or Paste Your Script
-                    </label>
-                    <span className="text-[10px] font-semibold text-blue-600">
-                      {bulkScript.split('\n').filter(l => l.trim()).length} lines entered for {scenes.length} scenes
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-gray-500 mb-2">
-                    Write each scene narration on a new line or paragraph. Each line will automatically be distributed to your uploaded scenes in order.
-                  </p>
-                  <textarea
-                    value={bulkScript}
-                    onChange={(e) => setBulkScript(e.target.value)}
-                    rows={8}
-                    placeholder={`Image 1: Welcome to the beautiful sanctuary of peace.\nImage 2: Observe the calming presence and mindful posture.\nImage 3: Experience the timeless wisdom and serene journey.`}
-                    className="w-full text-xs font-medium p-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-            )}
+            </div>
 
             {/* Footer Buttons */}
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
@@ -1753,25 +1422,14 @@ export default function Assets() {
               >
                 Cancel
               </button>
-              {scriptModalTab === 'ai' ? (
-                <button
-                  type="button"
-                  disabled={generatedAiScenes.length === 0}
-                  onClick={applyGeneratedAiScript}
-                  className="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-40"
-                >
-                  Apply AI Script to Scenes
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={applyBulkScript}
-                  disabled={!bulkScript.trim()}
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-40"
-                >
-                  Apply Custom Script to Scenes
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={applyBulkScript}
+                disabled={!bulkScript.trim()}
+                className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-40"
+              >
+                Apply Script to Scenes
+              </button>
             </div>
           </div>
         </div>
@@ -1801,10 +1459,10 @@ export default function Assets() {
               </button>
             </div>
 
-            <div className="w-full bg-black rounded-xl overflow-hidden aspect-video flex items-center justify-center relative">
+            <div className="w-full rounded-xl overflow-hidden flex items-center justify-center relative mx-auto bg-slate-100">
               {isPreviewLoading ? (
-                <div className="flex flex-col items-center gap-2 text-white text-xs font-bold">
-                  <RefreshCw className="w-6 h-6 animate-spin text-blue-400" />
+                <div className="flex flex-col items-center gap-2 text-slate-700 text-xs font-bold py-24">
+                  <RefreshCw className="w-6 h-6 animate-spin text-blue-600" />
                   <span>Rendering animated motion preview...</span>
                 </div>
               ) : scenePreviewUrl ? (
@@ -1814,7 +1472,7 @@ export default function Assets() {
                   controls
                   autoPlay
                   loop
-                  className="w-full h-full object-contain"
+                  className="max-h-[440px] w-auto max-w-full rounded-xl block"
                 />
               ) : (
                 <img
@@ -1828,10 +1486,10 @@ export default function Assets() {
               {subtitleEnabled && previewingScene.text && !isPreviewLoading && (
                 <div
                   className={`absolute inset-x-0 px-4 pointer-events-none flex justify-center z-10 transition-all ${subtitlePosition === 'top'
-                      ? 'top-4'
-                      : subtitlePosition === 'center'
-                        ? 'top-1/2 -translate-y-1/2'
-                        : 'bottom-4'
+                    ? 'top-4'
+                    : subtitlePosition === 'center'
+                      ? 'top-1/2 -translate-y-1/2'
+                      : 'bottom-4'
                     }`}
                 >
                   <span
@@ -1846,10 +1504,10 @@ export default function Assets() {
                         : '0px 1px 2px rgba(0,0,0,0.6)',
                     }}
                     className={`inline-block px-3 py-1.5 rounded-lg text-center max-w-[90%] shadow-lg ${subtitleBg === 'translucent'
-                        ? 'bg-black/70 backdrop-blur-md border border-white/20'
-                        : subtitleBg === 'solid'
-                          ? 'bg-neutral-950 border border-white/30'
-                          : ''
+                      ? 'bg-black/70 backdrop-blur-md border border-white/20'
+                      : subtitleBg === 'solid'
+                        ? 'bg-neutral-950 border border-white/30'
+                        : ''
                       }`}
                   >
                     {previewingScene.text}

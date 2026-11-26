@@ -244,23 +244,47 @@ def _run_video_generation_pipeline(job_id: int, req_data: dict):
         if not scenes:
             raise ValueError("No images or scenes provided for video generation.")
 
-        # Stage 1: Synthesize voiceovers for scenes
-        update_progress(15, "Generating crystal-clear voice narrations...")
+        # Stage 1: Synthesize voiceovers for scenes (clone custom voice if uploaded)
+        update_progress(15, "Cloning custom voice for narration..." if False else "Preparing voice narration...")
         voice_id = settings.get("voice_id", "en-US-GuyNeural")
         voice_speed = settings.get("voice_speed", "+15%")
         voice_enabled = settings.get("voice_enabled", True)
 
+        custom_audio_file = settings.get("custom_audio_path") or ""
+        if not custom_audio_file or not os.path.exists(custom_audio_file):
+            c_url = settings.get("custom_audio_url") or settings.get("custom_voiceover_url") or ""
+            if c_url:
+                resolved = image_to_video_service._resolve_local_path(c_url)
+                if os.path.exists(resolved):
+                    custom_audio_file = resolved
+                else:
+                    custom_audio_file = ""
+
+        has_global_custom_audio = bool(voice_enabled and custom_audio_file and os.path.exists(custom_audio_file))
+        has_any_script = any((sc.get("text") or "").strip() for sc in scenes)
+
         scene_audio_paths = []
         for idx, sc in enumerate(scenes):
             a_path = None
+            sc_text = (sc.get("text") or "").strip()
             if sc.get("audio_url"):
                 candidate = image_to_video_service._resolve_local_path(sc["audio_url"])
                 if os.path.exists(candidate):
                     a_path = candidate
-            elif voice_enabled and sc.get("text") and sc["text"].strip():
+            elif has_global_custom_audio and sc_text:
+                update_progress(15 + int((idx / max(1, len(scenes))) * 10), f"Cloning custom voice for Scene {idx+1}/{len(scenes)}...")
+                try:
+                    a_path = tts_service.clone_voice_and_speak(
+                        text=sc_text,
+                        reference_audio_path=custom_audio_file,
+                        language="en"
+                    )
+                except Exception as clone_err:
+                    print(f"[ImageToVideo] Voice cloning error for scene {idx+1}: {clone_err}")
+            elif not has_global_custom_audio and voice_enabled and sc_text:
                 try:
                     a_path = tts_service.generate_voiceover(
-                        text=sc["text"],
+                        text=sc_text,
                         voice_style=voice_id,
                         rate=voice_speed
                     )
@@ -328,6 +352,7 @@ def _run_video_generation_pipeline(job_id: int, req_data: dict):
             bg_music_path=None,
             bg_music_volume=0.0,
             voice_volume=float(settings.get("voice_volume") if settings.get("voice_volume") is not None else settings.get("narration_volume", 1.0)),
+            custom_audio_path=custom_audio_file if (has_global_custom_audio and not has_any_script) else None,
             output_filename=output_filename
         )
 

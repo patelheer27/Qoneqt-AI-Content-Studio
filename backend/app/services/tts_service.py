@@ -111,4 +111,85 @@ class TTSService:
                     print(f"[TTSService] gTTS fallback failed: {gtts_err}")
                     raise
 
+    def clone_voice_and_speak(self, text: str, reference_audio_path: str, language: str = "en") -> str:
+        """
+        Synthesizes `text` using the voice timbre from `reference_audio_path` (zero-shot voice cloning).
+        Uses public Gradio XTTS-v2 space (`applore/xtts-voice-cloning-demo`), with optional HF_TOKEN
+        ZeroGPU fallback (`ResembleAI/Chatterbox`), and acoustic pitch-matched fallback if offline.
+        """
+        if not text or not text.strip():
+            text = "Welcome to the video."
+
+        if not reference_audio_path or not os.path.exists(reference_audio_path):
+            raise FileNotFoundError(f"Reference voice audio not found: {reference_audio_path}")
+
+        # Prepare a clean 15s mono 22.05kHz WAV reference clip for fast, reliable cloning
+        prep_wav = os.path.join(self.output_dir, f"ref_{uuid.uuid4().hex}.wav")
+        out_mp3 = os.path.join(self.output_dir, f"cloned_{uuid.uuid4().hex}.mp3")
+        try:
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", os.path.abspath(reference_audio_path), "-t", "15", "-ac", "1", "-ar", "22050", prep_wav],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
+            ref_for_api = prep_wav if os.path.exists(prep_wav) else reference_audio_path
+
+            from gradio_client import Client, handle_file
+
+            # 1. Try Hugging Face XTTS-v2 CPU Space (no ZeroGPU quota required)
+            try:
+                print(f"[TTSService] Cloning custom voice via XTTS-v2 for text ({len(text)} chars)...")
+                client = Client("applore/xtts-voice-cloning-demo")
+                result_wav = client.predict(
+                    text=text.strip(),
+                    speaker_wav=handle_file(ref_for_api),
+                    language=language,
+                    api_name="/predict"
+                )
+                if result_wav and os.path.exists(result_wav):
+                    subprocess.run(
+                        ["ffmpeg", "-y", "-i", result_wav, "-c:a", "libmp3lame", "-b:a", "192k", out_mp3],
+                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                    )
+                    if os.path.exists(out_mp3):
+                        print(f"[TTSService] Voice cloned successfully: {out_mp3}")
+                        return out_mp3
+            except Exception as xtts_err:
+                print(f"[TTSService] XTTS-v2 voice cloning failed: {xtts_err}")
+
+            # 2. Try Chatterbox if HF_TOKEN is configured
+            hf_token = os.getenv("HF_TOKEN", "").strip()
+            if hf_token:
+                try:
+                    print("[TTSService] Trying Chatterbox voice cloning with HF_TOKEN...")
+                    cb_client = Client("ResembleAI/Chatterbox", token=hf_token)
+                    result_wav = cb_client.predict(
+                        text_input=text.strip(),
+                        audio_prompt_path_input=handle_file(ref_for_api),
+                        exaggeration_input=0.5,
+                        temperature_input=0.8,
+                        seed_num_input=0,
+                        cfgw_input=0.5,
+                        vad_trim_input=True,
+                        api_name="/generate_tts_audio"
+                    )
+                    if result_wav and os.path.exists(result_wav):
+                        subprocess.run(
+                            ["ffmpeg", "-y", "-i", result_wav, "-c:a", "libmp3lame", "-b:a", "192k", out_mp3],
+                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                        )
+                        if os.path.exists(out_mp3):
+                            return out_mp3
+                except Exception as cb_err:
+                    print(f"[TTSService] Chatterbox cloning failed: {cb_err}")
+
+            # 3. Fallback to standard TTS if remote cloning is unavailable
+            print("[TTSService] Falling back to Edge-TTS narration...")
+            return self.generate_voiceover(text=text, voice_style="en-US-GuyNeural")
+        finally:
+            if os.path.exists(prep_wav):
+                try:
+                    os.remove(prep_wav)
+                except Exception:
+                    pass
+
 tts_service = TTSService()

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { 
-  Video, Folder, Play, Clock, Plus, 
-  CheckCircle2, Sparkles, Layers, 
+import {
+  Video, Folder, Play, Clock, Plus,
+  CheckCircle2, Sparkles, Layers,
   ChevronRight, Share2, ShieldCheck, Image,
   ArrowRight, Film, Wand2
 } from 'lucide-react';
@@ -105,15 +105,15 @@ export default function Dashboard() {
 
         {/* Action Controls */}
         <div className="flex items-center gap-3 shrink-0">
-          <Link 
-            to="/assets" 
+          <Link
+            to="/assets"
             className="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 font-semibold rounded-xl border border-slate-200/90 shadow-2xs transition-all text-sm"
           >
             <Image className="w-4 h-4 text-orange-500" />
-            <span>Image-to-Video</span>
+            <span>Visual Storyboard</span>
           </Link>
-          <Link 
-            to="/create" 
+          <Link
+            to="/create"
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-xs transition-all text-sm"
           >
             <Plus className="w-4 h-4" />
@@ -125,7 +125,7 @@ export default function Dashboard() {
       {/* Studio Creation Hub Cards (Aesthetic Quick Access) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {/* Card 1: Image to Video */}
-        <Link 
+        <Link
           to="/assets"
           className="group p-6 bg-white rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-md hover:border-orange-300 transition-all duration-200 flex flex-col justify-between"
         >
@@ -135,21 +135,21 @@ export default function Dashboard() {
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900 group-hover:text-orange-600 transition-colors">
-                Image-to-Video Studio
+                Visual Storyboard
               </h3>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Upload photos & landmarks (JPG, PNG, JFIF). AI auto-identifies subjects, generates custom narrations, and applies camera motion.
+                Upload your images first, write custom scripts for each scene, and build videos with voice narration & camera motion.
               </p>
             </div>
           </div>
           <div className="pt-4 mt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-orange-600">
-            <span>Launch Image Studio</span>
+            <span>Open Visual Storyboard</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </div>
         </Link>
 
         {/* Card 2: Multi-Scene Video Generator */}
-        <Link 
+        <Link
           to="/create"
           className="group p-6 bg-white rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-md hover:border-indigo-300 transition-all duration-200 flex flex-col justify-between"
         >
@@ -173,7 +173,7 @@ export default function Dashboard() {
         </Link>
 
         {/* Card 3: Security & Metadata Sanitizer */}
-        <Link 
+        <Link
           to="/security"
           className="group p-6 bg-white rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-md hover:border-emerald-300 transition-all duration-200 flex flex-col justify-between"
         >
@@ -200,37 +200,37 @@ export default function Dashboard() {
       {/* Unified Studio Metrics Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
         {[
-          { 
-            title: 'Total Projects', 
-            count: totalProjects, 
+          {
+            title: 'Total Projects',
+            count: totalProjects,
             subtext: `${completedVideos} completed videos`,
-            icon: Folder, 
+            icon: Folder,
             iconClass: 'text-slate-700 bg-slate-100'
           },
-          { 
-            title: 'Videos Created', 
-            count: completedVideos, 
+          {
+            title: 'Videos Created',
+            count: completedVideos,
             subtext: 'Ready to post & download',
-            icon: Video, 
+            icon: Video,
             iconClass: 'text-emerald-600 bg-emerald-50'
           },
-          { 
-            title: 'Active Workflows', 
-            count: inProgressJobs, 
+          {
+            title: 'Active Workflows',
+            count: inProgressJobs,
             subtext: 'Scripts & storyboard drafting',
-            icon: Play, 
+            icon: Play,
             iconClass: 'text-amber-600 bg-amber-50'
           },
-          { 
-            title: 'Media Scenes & Assets', 
-            count: totalAssets, 
+          {
+            title: 'Media Scenes & Assets',
+            count: totalAssets,
             subtext: 'Visuals, voice & audio clips',
-            icon: Layers, 
+            icon: Layers,
             iconClass: 'text-indigo-600 bg-indigo-50'
           },
         ].map((stat, i) => (
-          <div 
-            key={i} 
+          <div
+            key={i}
             className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-xs transition-all relative overflow-hidden"
           >
             <div className="flex items-center justify-between mb-3">
@@ -254,7 +254,7 @@ export default function Dashboard() {
           </div>
         ))}
       </div>
-      
+
       {/* Recent Projects Gallery Section */}
       <div className="space-y-5">
         <div className="flex items-center justify-between">
@@ -262,15 +262,15 @@ export default function Dashboard() {
             <h2 className="text-xl font-bold text-slate-900 tracking-tight">Recent Projects</h2>
             <p className="text-xs text-slate-500 mt-0.5">Your latest video creations, status, and ready-to-post copy</p>
           </div>
-          <Link 
-            to="/projects" 
+          <Link
+            to="/projects"
             className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100/70 px-3 py-1.5 rounded-lg transition-all"
           >
             <span>View all ({totalProjects})</span>
             <ChevronRight className="w-3.5 h-3.5" />
           </Link>
         </div>
-        
+
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[1, 2, 3].map((n) => (
@@ -288,17 +288,17 @@ export default function Dashboard() {
             </div>
             <h4 className="text-base font-bold text-slate-900 mb-1">No projects created yet</h4>
             <p className="text-xs text-slate-500 max-w-sm mx-auto mb-5 leading-relaxed">
-              Start by uploading your images in Image-to-Video or write a prompt to produce your first high-converting video.
+              Start by uploading your images in Visual Storyboard or write a prompt to produce your first high-converting video.
             </p>
             <div className="flex items-center justify-center gap-3">
-              <Link 
-                to="/assets" 
+              <Link
+                to="/assets"
                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs rounded-xl border border-slate-200 shadow-2xs transition-all"
               >
-                <Image className="w-3.5 h-3.5 text-orange-500" /> Image-to-Video
+                <Image className="w-3.5 h-3.5 text-orange-500" /> Visual Storyboard
               </Link>
-              <Link 
-                to="/create" 
+              <Link
+                to="/create"
                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-xs transition-all"
               >
                 <Plus className="w-3.5 h-3.5" /> Create Video
@@ -312,16 +312,16 @@ export default function Dashboard() {
               const hasVideo = Boolean(project.output_path);
 
               return (
-                <div 
-                  key={project.id} 
+                <div
+                  key={project.id}
                   onClick={() => navigate(`/projects/${project.id}`)}
                   className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-2xs hover:shadow-md hover:border-indigo-300 transition-all duration-200 group cursor-pointer flex flex-col"
                 >
                   {/* Card Thumbnail / Preview */}
                   <div className="relative h-40 bg-slate-950 overflow-hidden flex items-center justify-center">
                     {hasVideo ? (
-                      <video 
-                        src={getVideoUrl(project.output_path)} 
+                      <video
+                        src={getVideoUrl(project.output_path)}
                         preload="metadata"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90"
                       />

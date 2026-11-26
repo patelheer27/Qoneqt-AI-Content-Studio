@@ -72,7 +72,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
           <SidebarLink to="/" icon={Home} label="Dashboard" />
           <SidebarLink to="/create" icon={Video} label="Create Video" />
           <SidebarLink to="/projects" icon={Folder} label="Projects" />
-          <SidebarLink to="/assets" icon={Image} label="Image-to-Video" />
+          <SidebarLink to="/assets" icon={Image} label="Visual Storyboard" />
           <SidebarLink to="/templates" icon={Layout} label="Templates" />
           
           <div className="pt-4 pb-1.5">

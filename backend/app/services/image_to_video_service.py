@@ -253,8 +253,8 @@ class ImageToVideoService:
     def save_uploaded_audio(self, file_content: bytes, filename: str) -> Dict[str, Any]:
         """Validates and saves an uploaded audio file (voiceover or music)."""
         ext = os.path.splitext(filename)[1].lower()
-        if ext not in [".mp3", ".wav", ".m4a", ".ogg", ".aac", ".flac"]:
-            raise ValueError(f"Unsupported audio format '{ext}'. Supported: MP3, WAV, M4A, OGG, AAC.")
+        if ext not in [".mp3", ".mpeg", ".mpg", ".mpga", ".mp2", ".wav", ".m4a", ".ogg", ".aac", ".flac", ".webm"]:
+            raise ValueError(f"Unsupported audio format '{ext}'. Supported: MP3, MPEG, WAV, M4A, OGG, AAC, FLAC, WEBM.")
             
         unique_id = uuid.uuid4().hex[:12]
         safe_filename = f"{unique_id}_{re.sub(r'[^a-zA-Z0-9_.-]', '', filename)}"
@@ -313,9 +313,9 @@ class ImageToVideoService:
                     continue
         return ImageFont.load_default()
 
-    def _parse_font_size(self, size_val: Any, height: int = 1080) -> int:
-        """Parses font size cleanly from numbers or strings and scales appropriately."""
-        scale = max(0.65, min(1.8, height / 1080.0))
+    def _parse_font_size(self, size_val: Any, ref_dim: int = 1080) -> int:
+        """Parses font size cleanly from numbers or strings and scales by the shorter dimension."""
+        scale = max(0.6, min(1.3, ref_dim / 1080.0))
         if isinstance(size_val, (int, float)):
             return max(18, int(size_val * scale))
         
@@ -323,9 +323,9 @@ class ImageToVideoService:
         if "small" in s:
             base = 28
         elif "large" in s:
-            base = 46
+            base = 44
         else: # medium or default
-            base = 36
+            base = 34
             
         try:
             num = int(re.sub(r'[^0-9]', '', s))
@@ -350,24 +350,25 @@ class ImageToVideoService:
         if not headline and not text:
             return None
 
-        actual_font_size = self._parse_font_size(font_size, height)
+        # Scale font based on shorter dimension so portrait (1080x1920) isn't oversized
+        actual_font_size = self._parse_font_size(font_size, min(width, height))
         overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
         draw = ImageDraw.Draw(overlay)
         
         # 1. Headline (Upper Badge)
         if headline and headline.strip():
             h_text = headline.strip()
-            h_size = max(22, int(actual_font_size * 0.9))
+            h_size = max(20, int(actual_font_size * 0.85))
             h_font = self._get_font(font_name, h_size)
             h_bbox = draw.textbbox((0, 0), h_text, font=h_font)
             h_w = h_bbox[2] - h_bbox[0]
             h_h = h_bbox[3] - h_bbox[1]
             
-            pad_x, pad_y = 28, 14
+            pad_x, pad_y = 24, 12
             badge_w = h_w + (pad_x * 2)
             badge_h = h_h + (pad_y * 2)
             badge_x = (width - badge_w) / 2
-            badge_y = int(height * 0.08) if aspect_ratio != "16:9" else int(height * 0.06)
+            badge_y = int(height * 0.06)
             
             # Electric blue accent capsule
             draw.rounded_rectangle(
@@ -377,52 +378,62 @@ class ImageToVideoService:
                 outline=(59, 130, 246, 220),
                 width=3
             )
-            draw.text((badge_x + pad_x, badge_y + pad_y), h_text, fill=(255, 255, 255, 255), font=h_font)
+            draw.text((badge_x + pad_x - h_bbox[0], badge_y + pad_y - h_bbox[1]), h_text, fill=(255, 255, 255, 255), font=h_font)
 
-        # 2. Subtitle (Narration Text)
+        # 2. Subtitle (Narration Text) — wrap all text without truncating lines
         if text and text.strip():
             s_text = text.strip()
-            s_font = self._get_font(font_name, actual_font_size)
-            
-            # Word wrap into max 4 lines
-            max_w = int(width * 0.86)
+            max_w = int(width * 0.88)
+            max_box_h = int(height * 0.45)
             words = s_text.split()
-            lines = []
-            curr_line = []
-            
-            for word in words:
-                candidate = " ".join(curr_line + [word])
-                bbox = draw.textbbox((0, 0), candidate, font=s_font)
-                if (bbox[2] - bbox[0]) <= max_w:
-                    curr_line.append(word)
-                else:
-                    if curr_line:
-                        lines.append(" ".join(curr_line))
-                        curr_line = [word]
+
+            def wrap_lines(curr_font_size: int):
+                fnt = self._get_font(font_name, curr_font_size)
+                wrapped = []
+                curr_line = []
+                for word in words:
+                    candidate = " ".join(curr_line + [word])
+                    bbox = draw.textbbox((0, 0), candidate, font=fnt)
+                    if (bbox[2] - bbox[0]) <= max_w:
+                        curr_line.append(word)
                     else:
-                        lines.append(word)
-            if curr_line:
-                lines.append(" ".join(curr_line))
-                
-            lines = lines[:4]
-            line_dims = [draw.textbbox((0, 0), l, font=s_font) for l in lines]
+                        if curr_line:
+                            wrapped.append(" ".join(curr_line))
+                            curr_line = [word]
+                        else:
+                            wrapped.append(word)
+                if curr_line:
+                    wrapped.append(" ".join(curr_line))
+                dims = [draw.textbbox((0, 0), l, font=fnt) for l in wrapped]
+                heights = [max(1, d[3] - d[1]) for d in dims]
+                line_gap = max(8, int(curr_font_size * 0.25))
+                total_h = sum(heights) + max(0, len(wrapped) - 1) * line_gap
+                return fnt, wrapped, dims, heights, line_gap, total_h
+
+            curr_fs = actual_font_size
+            s_font, lines, line_dims, line_heights, line_gap, total_text_h = wrap_lines(curr_fs)
+            while total_text_h > max_box_h and curr_fs > 14:
+                curr_fs -= 2
+                s_font, lines, line_dims, line_heights, line_gap, total_text_h = wrap_lines(curr_fs)
+
             line_widths = [d[2] - d[0] for d in line_dims]
-            line_heights = [d[3] - d[1] for d in line_dims]
-            total_text_h = sum(line_heights) + (len(lines) - 1) * 8
             max_line_w = max(line_widths) if line_widths else 200
             
-            sub_pad_x, sub_pad_y = 32, 16
-            box_w = max_line_w + (sub_pad_x * 2)
+            sub_pad_x, sub_pad_y = 28, 18
+            box_w = min(width - 32, max_line_w + (sub_pad_x * 2))
             box_h = total_text_h + (sub_pad_y * 2)
             box_x = (width - box_w) / 2
             
-            # Determine Y position
+            # Determine Y position and clamp inside frame so no lines are clipped
             if position == "top":
-                box_y = int(height * 0.12)
+                box_y = int(height * 0.10)
             elif position == "center":
                 box_y = (height - box_h) / 2
             else: # bottom
-                box_y = int(height * 0.78) if aspect_ratio == "16:9" else int(height * 0.80)
+                box_y = int(height * 0.84) - box_h if aspect_ratio != "16:9" else int(height * 0.88) - box_h
+
+            margin_y = int(height * 0.04)
+            box_y = max(margin_y, min(box_y, height - box_h - margin_y))
                 
             # Parse color
             text_rgb = (255, 255, 255)
@@ -474,12 +485,14 @@ class ImageToVideoService:
 
             curr_y = box_y + sub_pad_y
             for i, line in enumerate(lines):
-                lx = box_x + (box_w - line_widths[i]) / 2
+                d = line_dims[i]
+                lx = box_x + (box_w - line_widths[i]) / 2 - d[0]
+                ly = curr_y - d[1]
                 # High-contrast text drop shadow for maximum readability
                 for ox, oy in [(-2, -2), (2, -2), (-2, 2), (2, 2), (0, 2), (0, -2), (1, 1), (-1, -1)]:
-                    draw.text((lx + ox, curr_y + oy), line, fill=(0, 0, 0, 230), font=s_font)
-                draw.text((lx, curr_y), line, fill=(*text_rgb, 255), font=s_font)
-                curr_y += line_heights[i] + 8
+                    draw.text((lx + ox, ly + oy), line, fill=(0, 0, 0, 230), font=s_font)
+                draw.text((lx, ly), line, fill=(*text_rgb, 255), font=s_font)
+                curr_y += line_heights[i] + line_gap
 
         out_path = os.path.join(self.renders_dir, f"sub_{uuid.uuid4().hex}.png")
         overlay.save(out_path, "PNG")
@@ -494,43 +507,33 @@ class ImageToVideoService:
         fps: int = 25
     ) -> str:
         """
-        Builds optimized, frame-accurate FFmpeg zoompan and scaling filters for camera motions.
+        Builds optimized, frame-accurate FFmpeg zoompan filters for camera motions.
+        Assumes input is already fitted onto a (2*w)x(2*h) canvas.
         """
         frames = max(25, int(duration * fps))
-        
-        # Safe zoom step
         step = 0.25 / frames
         
         if motion == "zoom_in":
-            # Smooth zoom in to center from 1.0 to 1.25
-            return f"scale=4000:-1,zoompan=z='min(zoom+{step:.5f},1.25)':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps={fps}"
+            return f"zoompan=z='min(zoom+{step:.5f},1.25)':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps={fps},setsar=1"
         elif motion == "zoom_out":
-            # Smooth zoom out from 1.25 to 1.0
-            return f"scale=4000:-1,zoompan=z='if(lte(zoom,1.0),1.25,max(1.001,zoom-{step:.5f}))':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps={fps}"
+            return f"zoompan=z='if(lte(zoom,1.0),1.25,max(1.001,zoom-{step:.5f}))':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps={fps},setsar=1"
         elif motion == "pan_left":
-            # Pan from right to left with 1.15x zoom
-            return f"scale=4000:-1,zoompan=z=1.18:d={frames}:x='if(lte(on,1),(iw-iw/zoom),max(0,x-(iw-iw/zoom)/{frames}))':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps={fps}"
+            return f"zoompan=z=1.18:d={frames}:x='if(lte(on,1),(iw-iw/zoom),max(0,x-(iw-iw/zoom)/{frames}))':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps={fps},setsar=1"
         elif motion == "pan_right":
-            # Pan from left to right with 1.15x zoom
-            return f"scale=4000:-1,zoompan=z=1.18:d={frames}:x='if(lte(on,1),0,min(iw-iw/zoom,x+(iw-iw/zoom)/{frames}))':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps={fps}"
+            return f"zoompan=z=1.18:d={frames}:x='if(lte(on,1),0,min(iw-iw/zoom,x+(iw-iw/zoom)/{frames}))':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps={fps},setsar=1"
         elif motion == "pan_up":
-            # Pan from bottom to top
-            return f"scale=4000:-1,zoompan=z=1.18:d={frames}:x='iw/2-(iw/zoom/2)':y='if(lte(on,1),(ih-ih/zoom),max(0,y-(ih-ih/zoom)/{frames}))':s={w}x{h}:fps={fps}"
+            return f"zoompan=z=1.18:d={frames}:x='iw/2-(iw/zoom/2)':y='if(lte(on,1),(ih-ih/zoom),max(0,y-(ih-ih/zoom)/{frames}))':s={w}x{h}:fps={fps},setsar=1"
         elif motion == "pan_down":
-            # Pan from top to bottom
-            return f"scale=4000:-1,zoompan=z=1.18:d={frames}:x='iw/2-(iw/zoom/2)':y='if(lte(on,1),0,min(ih-ih/zoom,y+(ih-ih/zoom)/{frames}))':s={w}x{h}:fps={fps}"
+            return f"zoompan=z=1.18:d={frames}:x='iw/2-(iw/zoom/2)':y='if(lte(on,1),0,min(ih-ih/zoom,y+(ih-ih/zoom)/{frames}))':s={w}x{h}:fps={fps},setsar=1"
         elif motion == "ken_burns":
-            # Diagonal pan + zoom
-            return f"scale=4000:-1,zoompan=z='min(zoom+{step:.5f},1.22)':d={frames}:x='if(lte(on,1),0,min(iw-iw/zoom,x+(iw-iw/zoom)/{frames}))':y='if(lte(on,1),0,min(ih-ih/zoom,y+(ih-ih/zoom)/{frames}))':s={w}x{h}:fps={fps}"
+            return f"zoompan=z='min(zoom+{step:.5f},1.22)':d={frames}:x='if(lte(on,1),0,min(iw-iw/zoom,x+(iw-iw/zoom)/{frames}))':y='if(lte(on,1),0,min(ih-ih/zoom,y+(ih-ih/zoom)/{frames}))':s={w}x{h}:fps={fps},setsar=1"
         elif motion == "cinematic":
-            # Slow subtle breathing drift
             half = max(1, frames // 2)
-            return f"scale=4000:-1,zoompan=z='if(lte(on,{half}),1.0+0.12*(on/{half}),1.12-0.12*((on-{half})/{half}))':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps={fps}"
+            return f"zoompan=z='if(lte(on,{half}),1.0+0.12*(on/{half}),1.12-0.12*((on-{half})/{half}))':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps={fps},setsar=1"
         elif motion == "parallax_25d":
-            # 2.5D Parallax: Dynamic focal zoom with subtle directional displacement
-            return f"scale=4000:-1,zoompan=z='min(1.05+0.18*(on/{frames}),1.23)':d={frames}:x='(iw/2-(iw/zoom/2))+sin(on*0.05)*15':y='(ih/2-(ih/zoom/2))+cos(on*0.04)*10':s={w}x{h}:fps={fps}"
+            return f"zoompan=z='min(1.05+0.18*(on/{frames}),1.23)':d={frames}:x='(iw/2-(iw/zoom/2))+sin(on*0.05)*15':y='(ih/2-(ih/zoom/2))+cos(on*0.04)*10':s={w}x{h}:fps={fps},setsar=1"
         else: # none / static
-            return f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},format=yuv420p"
+            return f"scale={w}:{h},setsar=1,format=yuv420p"
 
     def render_scene_clip(
         self,
@@ -561,15 +564,23 @@ class ImageToVideoService:
         else:
             safe_dur = max(float(duration or 4.0), 2.5)
 
+        # Build full-image fit + ambient blurred background canvas (no cropping, no black bars)
+        base_fit = (
+            f"[0:v]split=2[bg_raw][fg_raw];"
+            f"[bg_raw]scale={w*2}:{h*2}:force_original_aspect_ratio=increase,crop={w*2}:{h*2},gblur=sigma=35,eq=brightness=-0.08,setsar=1[bg_blur];"
+            f"[fg_raw]scale={w*2}:{h*2}:force_original_aspect_ratio=decrease,setsar=1[fg_fit];"
+            f"[bg_blur][fg_fit]overlay=(W-w)/2:(H-h)/2,setsar=1"
+        )
+
         # Build motion filter
         if motion_mode == "ai":
             # For AI motion mode: apply living fluid displacement with Ken Burns drift
             if ai_intensity == "high":
-                motion_filter = f"scale=4000:-1,zoompan=z='min(1.08+0.20*(on/{int(safe_dur*25)}),1.28)':d={int(safe_dur*25)}:x='iw/2-(iw/zoom/2)+sin(on*0.08)*20':y='ih/2-(ih/zoom/2)+cos(on*0.06)*15':s={w}x{h}:fps=25"
+                motion_filter = f"zoompan=z='min(1.08+0.20*(on/{int(safe_dur*25)}),1.28)':d={int(safe_dur*25)}:x='iw/2-(iw/zoom/2)+sin(on*0.08)*20':y='ih/2-(ih/zoom/2)+cos(on*0.06)*15':s={w}x{h}:fps=25,setsar=1"
             elif ai_intensity == "low":
-                motion_filter = f"scale=4000:-1,zoompan=z='min(1.02+0.08*(on/{int(safe_dur*25)}),1.10)':d={int(safe_dur*25)}:x='iw/2-(iw/zoom/2)+sin(on*0.03)*8':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps=25"
+                motion_filter = f"zoompan=z='min(1.02+0.08*(on/{int(safe_dur*25)}),1.10)':d={int(safe_dur*25)}:x='iw/2-(iw/zoom/2)+sin(on*0.03)*8':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps=25,setsar=1"
             else: # medium
-                motion_filter = f"scale=4000:-1,zoompan=z='min(1.05+0.14*(on/{int(safe_dur*25)}),1.19)':d={int(safe_dur*25)}:x='iw/2-(iw/zoom/2)+sin(on*0.05)*12':y='ih/2-(ih/zoom/2)+cos(on*0.04)*8':s={w}x{h}:fps=25"
+                motion_filter = f"zoompan=z='min(1.05+0.14*(on/{int(safe_dur*25)}),1.19)':d={int(safe_dur*25)}:x='iw/2-(iw/zoom/2)+sin(on*0.05)*12':y='ih/2-(ih/zoom/2)+cos(on*0.04)*8':s={w}x{h}:fps=25,setsar=1"
         else:
             motion_filter = self.build_camera_motion_filter(camera_motion, w, h, safe_dur)
 
@@ -601,9 +612,9 @@ class ImageToVideoService:
         # Subtitle overlay input if present
         if sub_overlay_path and os.path.exists(sub_overlay_path):
             cmd.extend(["-i", os.path.abspath(sub_overlay_path)])
-            filter_complex = f"[0:v]{motion_filter}[bg];[bg][2:v]overlay=0:0:format=auto[v];[1:a]apad=whole_dur={safe_dur:.2f}[a]"
+            filter_complex = f"{base_fit},{motion_filter}[bg];[bg][2:v]overlay=0:0:format=auto[v];[1:a]apad=whole_dur={safe_dur:.2f}[a]"
         else:
-            filter_complex = f"[0:v]{motion_filter}[v];[1:a]apad=whole_dur={safe_dur:.2f}[a]"
+            filter_complex = f"{base_fit},{motion_filter}[v];[1:a]apad=whole_dur={safe_dur:.2f}[a]"
 
         cmd.extend([
             "-filter_complex", filter_complex,
@@ -639,10 +650,11 @@ class ImageToVideoService:
         bg_music_path: Optional[str] = None,
         bg_music_volume: float = 0.18,
         voice_volume: float = 1.0,
+        custom_audio_path: Optional[str] = None,
         output_filename: Optional[str] = None
     ) -> str:
         """
-        Chains rendered scenes with genuine xfade transitions and mixes background music.
+        Chains rendered scenes with genuine xfade transitions and mixes background music or custom voice audio.
         """
         if not scene_video_paths:
             raise ValueError("No scene clips provided for assembly.")
@@ -650,6 +662,28 @@ class ImageToVideoService:
         if not output_filename:
             output_filename = f"image_to_video_{uuid.uuid4().hex}.mp4"
         final_output_path = os.path.join(self.renders_dir, output_filename)
+
+        def _apply_custom_audio(video_path: str) -> str:
+            if not custom_audio_path or not os.path.exists(custom_audio_path):
+                return video_path
+            muxed_path = os.path.join(self.renders_dir, f"muxed_{uuid.uuid4().hex}.mp4")
+            mux_cmd = [
+                "ffmpeg", "-y",
+                "-i", os.path.abspath(video_path),
+                "-stream_loop", "-1", "-i", os.path.abspath(custom_audio_path),
+                "-filter_complex", f"[1:a]volume={voice_volume:.2f}[ca]",
+                "-map", "0:v",
+                "-map", "[ca]",
+                "-c:v", "copy",
+                "-c:a", "aac",
+                "-b:a", "192k",
+                "-shortest",
+                "-movflags", "+faststart",
+                muxed_path
+            ]
+            subprocess.run(mux_cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            shutil.move(muxed_path, video_path)
+            return video_path
 
         # Single scene case
         if len(scene_video_paths) == 1:
@@ -668,10 +702,10 @@ class ImageToVideoService:
                     final_output_path
                 ]
                 subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-                return final_output_path
+                return _apply_custom_audio(final_output_path)
             else:
                 shutil.copy2(scene_video_paths[0], final_output_path)
-                return final_output_path
+                return _apply_custom_audio(final_output_path)
 
         # Multi-scene case: inspect scene durations
         durations = []
@@ -751,11 +785,12 @@ class ImageToVideoService:
 
         try:
             subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            return final_output_path
+            return _apply_custom_audio(final_output_path)
         except subprocess.CalledProcessError as e:
             print(f"[ImageToVideoService] xfade assembly failed ({e.stderr.decode() if e.stderr else 'error'}), using concat fallback...")
             # Safe concatenation fallback
-            return video_service.concatenate_scenes(scene_video_paths, output_filename=output_filename)
+            concat_path = video_service.concatenate_scenes(scene_video_paths, output_filename=output_filename)
+            return _apply_custom_audio(concat_path)
 
     def generate_srt_subtitles(self, scenes: List[Dict[str, Any]], durations: List[float]) -> str:
         """Generates standard RFC SRT subtitle text from scene narrations."""

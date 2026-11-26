@@ -28,8 +28,9 @@
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
-html, body {
-  background-color: #F8FAFC;
+html,
+body {
+  background-color: #7dbeff;
   color: #0F172A;
   min-height: 100vh;
   margin: 0;
@@ -41,7 +42,7 @@ html, body {
 
 #root {
   min-height: 100vh;
-  background-color: #F8FAFC;
+  background-color: #63b1ff;
 }
 
 /* Polished Studio Scrollbars */
@@ -49,13 +50,16 @@ html, body {
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
   background: #CBD5E1;
   border-radius: 9999px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: #94A3B8;
 }
