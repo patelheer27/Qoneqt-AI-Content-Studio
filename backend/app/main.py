@@ -7,7 +7,8 @@ from app.models.project import Project
 from app.models.image_to_video import ImageToVideoProject
 from app.models.user import User, OTPRecord, SessionRecord, RecoveryCode
 from app.models.security import MetadataJob, SecurityLog, MalwareScanRecord
-from app.routes import projects, auth, security, image_to_video
+from app.models.recreation import VideoRecreationProject
+from app.routes import projects, auth, security, image_to_video, recreation
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
@@ -73,6 +74,7 @@ app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(security.router, prefix="/api/security", tags=["security"])
 app.include_router(projects.router, prefix="/api/projects", tags=["projects"])
 app.include_router(image_to_video.router, prefix="/api/image-to-video", tags=["image-to-video"])
+app.include_router(recreation.router, prefix="/api/recreation", tags=["recreation"])
 
 @app.get("/api/health")
 def health_check():

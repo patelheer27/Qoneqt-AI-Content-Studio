@@ -105,35 +105,48 @@ export const resolveMediaUrl = (url?: string | null): string => {
   return `http://localhost:8000${clean}`;
 };
 
+const DRAFT_STORAGE_KEY = 'qoneqt_visual_storyboard_draft_v1';
+
+function loadStoryboardDraft(): Record<string, any> {
+  try {
+    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
 export default function Assets() {
+  const initialDraft = useRef<Record<string, any>>(loadStoryboardDraft()).current;
+
   // Main Scenes state
-  const [scenes, setScenes] = useState<SceneItem[]>([]);
-  const [activeSceneIndex, setActiveSceneIndex] = useState<number>(0);
+  const [scenes, setScenes] = useState<SceneItem[]>(() => Array.isArray(initialDraft.scenes) ? initialDraft.scenes : []);
+  const [activeSceneIndex, setActiveSceneIndex] = useState<number>(() => typeof initialDraft.activeSceneIndex === 'number' ? initialDraft.activeSceneIndex : 0);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   // Settings
-  const [aspectRatio, setAspectRatio] = useState<'16:9' | '9:16' | '1:1'>('16:9');
-  const [resolution, setResolution] = useState<'720p' | '1080p'>('1080p');
+  const [aspectRatio, setAspectRatio] = useState<'16:9' | '9:16' | '1:1'>(() => initialDraft.aspectRatio || '16:9');
+  const [resolution, setResolution] = useState<'720p' | '1080p'>(() => initialDraft.resolution || '1080p');
 
   // Voice Narration state: Two options only (Female & Male) + Custom Audio upload
-  const [voiceEnabled, setVoiceEnabled] = useState(true);
-  const [selectedVoice, setSelectedVoice] = useState<'en-US-JennyNeural' | 'en-US-GuyNeural'>('en-US-JennyNeural');
-  const [customAudioUrl, setCustomAudioUrl] = useState<string | null>(null);
-  const [customAudioPath, setCustomAudioPath] = useState<string | null>(null);
-  const [narrationVolume, setNarrationVolume] = useState(1.0);
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => initialDraft.voiceEnabled ?? true);
+  const [selectedVoice, setSelectedVoice] = useState<'en-US-JennyNeural' | 'en-US-GuyNeural'>(() => initialDraft.selectedVoice || 'en-US-JennyNeural');
+  const [customAudioUrl, setCustomAudioUrl] = useState<string | null>(() => initialDraft.customAudioUrl ?? null);
+  const [customAudioPath, setCustomAudioPath] = useState<string | null>(() => initialDraft.customAudioPath ?? null);
+  const [narrationVolume, setNarrationVolume] = useState<number>(() => typeof initialDraft.narrationVolume === 'number' ? initialDraft.narrationVolume : 1.0);
 
   // Subtitle state
-  const [subtitleEnabled, setSubtitleEnabled] = useState(true);
-  const [subtitleFont, setSubtitleFont] = useState('Inter');
-  const [subtitleFontSize, setSubtitleFontSize] = useState<'small' | 'medium' | 'large'>('medium');
-  const [subtitleColor, setSubtitleColor] = useState('#FFFFFF');
-  const [subtitleBg, setSubtitleBg] = useState<'translucent' | 'solid' | 'none'>('translucent');
-  const [subtitlePosition, setSubtitlePosition] = useState<'bottom' | 'center' | 'top'>('bottom');
+  const [subtitleEnabled, setSubtitleEnabled] = useState<boolean>(() => initialDraft.subtitleEnabled ?? true);
+  const [subtitleFont, setSubtitleFont] = useState<string>(() => initialDraft.subtitleFont || 'Inter');
+  const [subtitleFontSize, setSubtitleFontSize] = useState<'small' | 'medium' | 'large'>(() => initialDraft.subtitleFontSize || 'medium');
+  const [subtitleColor, setSubtitleColor] = useState<string>(() => initialDraft.subtitleColor || '#FFFFFF');
+  const [subtitleBg, setSubtitleBg] = useState<'translucent' | 'solid' | 'none'>(() => initialDraft.subtitleBg || 'translucent');
+  const [subtitlePosition, setSubtitlePosition] = useState<'bottom' | 'center' | 'top'>(() => initialDraft.subtitlePosition || 'bottom');
 
   // Custom Script Modal state
   const [showScriptModal, setShowScriptModal] = useState(false);
-  const [bulkScript, setBulkScript] = useState('');
+  const [bulkScript, setBulkScript] = useState<string>(() => initialDraft.bulkScript || '');
 
   // Scene Preview Modal
   const [previewingScene, setPreviewingScene] = useState<SceneItem | null>(null);
@@ -147,6 +160,52 @@ export default function Assets() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
+
+  // Persist storyboard draft across route navigation
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        DRAFT_STORAGE_KEY,
+        JSON.stringify({
+          scenes,
+          activeSceneIndex,
+          aspectRatio,
+          resolution,
+          voiceEnabled,
+          selectedVoice,
+          customAudioUrl,
+          customAudioPath,
+          narrationVolume,
+          subtitleEnabled,
+          subtitleFont,
+          subtitleFontSize,
+          subtitleColor,
+          subtitleBg,
+          subtitlePosition,
+          bulkScript,
+        })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [
+    scenes,
+    activeSceneIndex,
+    aspectRatio,
+    resolution,
+    voiceEnabled,
+    selectedVoice,
+    customAudioUrl,
+    customAudioPath,
+    narrationVolume,
+    subtitleEnabled,
+    subtitleFont,
+    subtitleFontSize,
+    subtitleColor,
+    subtitleBg,
+    subtitlePosition,
+    bulkScript,
+  ]);
 
   // Load recent projects on mount
   useEffect(() => {

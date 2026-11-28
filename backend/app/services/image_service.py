@@ -30,13 +30,32 @@ class ImageService:
         """Extracts the primary concrete subject keyword or short noun phrase representing the topic."""
         if not topic:
             return ""
-        clean = re.sub(r'^(how\s+to\s+(?:make|build|cook|change|play|fix|do|learn|master|create|use)?|guide\s+to\s+|tips\s+for\s+|ways\s+to\s+|secrets?\s+of\s+|\d+\s*)', '', topic.strip(), flags=re.IGNORECASE).strip()
-        words = [w for w in re.findall(r'[a-zA-Z]+', clean.lower()) if len(w) > 2 and w not in ["the", "and", "for", "with", "about", "how", "why", "what", "making", "breakdown", "complete", "deep", "truth"]]
+        clean = re.sub(
+            r'^(?:how\s+to\s+(?:make|build|cook|change|play|fix|do|learn|master|create|use)?|guide\s+to\s+|tips\s+for\s+|secrets?\s+of\s+|(?:top|best)\s+\d+\s+|\d+\s*(?:types|kinds|ways|reasons|facts|benefits|examples|things|tips|steps)?\s*(?:of|to|for|about)?\s*|\d+\s*)',
+            '',
+            topic.strip(),
+            flags=re.IGNORECASE,
+        ).strip()
+        stop_words = {
+            "the", "and", "for", "with", "about", "how", "why", "what", "making", "breakdown",
+            "complete", "deep", "truth", "types", "type", "kinds", "kind", "ways", "way",
+            "reasons", "reason", "facts", "fact", "benefits", "benefit", "examples", "example",
+            "things", "thing", "list", "top", "best", "different", "various", "common", "popular",
+            "spot", "difference", "seconds", "minutes", "guide", "secrets", "secret", "steps",
+            "step", "tips", "tip", "rules", "rule", "overview", "introduction", "explained",
+            "tutorial", "ultimate", "simple", "easy", "quick", "amazing", "incredible",
+            "essential", "important",
+        }
+        words = [w for w in re.findall(r'[a-zA-Z]+', clean.lower()) if len(w) > 2 and w not in stop_words]
         if not words:
-            all_words = [w for w in re.findall(r'[a-zA-Z]+', topic.lower()) if len(w) > 2]
+            all_words = [w for w in re.findall(r'[a-zA-Z]+', topic.lower()) if len(w) > 2 and w not in stop_words]
+            if not all_words:
+                all_words = [w for w in re.findall(r'[a-zA-Z]+', topic.lower()) if len(w) > 2]
             return all_words[0] if all_words else ""
         
         joined = " ".join(words)
+        if "flower" in joined or "bloom" in joined or "floral" in joined:
+            return "flower"
         if "pizza" in joined:
             return "pizza"
         if "burger" in joined or "patty" in joined:
@@ -176,8 +195,13 @@ class ImageService:
         clean_title = re.sub(r'^(habit|step|scene|tip|rule|secret|part)\s*\d+[:\-]?\s*', '', title, flags=re.IGNORECASE).strip()
         title_words = [w for w in re.findall(r'[a-zA-Z]+', clean_title.lower()) if w not in filler and len(w) > 2]
         if title_words:
+            primary_subject = title_words[0]
             title_phrase = " ".join(title_words[:2])
             if topic_anchor:
+                if topic_anchor.lower() not in primary_subject:
+                    queries.append(f"{primary_subject} {topic_anchor}")
+                if len(primary_subject) >= 4:
+                    queries.append(primary_subject)
                 if topic_anchor.lower() not in title_phrase:
                     queries.append(f"{topic_anchor} {title_phrase}")
                 else:
@@ -202,6 +226,15 @@ class ImageService:
                     queries.append(desc_phrase)
             else:
                 queries.append(desc_phrase)
+
+        # Concrete nouns from spoken script (narration) anchored with topic_anchor
+        narr_words = [w for w in re.findall(r'[a-zA-Z]+', narration.lower()) if w not in filler and w not in abstract_words and len(w) > 3]
+        if narr_words:
+            narr_phrase = " ".join(narr_words[:2])
+            if topic_anchor and topic_anchor.lower() not in narr_phrase:
+                queries.append(f"{topic_anchor} {narr_phrase}")
+            else:
+                queries.append(narr_phrase)
 
         # Topic fallback queries (strictly anchored)
         if topic_anchor:
@@ -285,6 +318,9 @@ class ImageService:
                 r = requests.get(url, params=params, headers=headers, timeout=8)
                 pages = r.json().get("query", {}).get("pages", {})
                 
+                q_tokens = [t for t in re.findall(r'[a-zA-Z]+', q.lower()) if len(t) >= 4]
+                match_tokens = list(dict.fromkeys(anchor_tokens + q_tokens))
+
                 valid_urls = []
                 for p in pages.values():
                     p_title = p.get("title", "").lower()
@@ -297,9 +333,9 @@ class ImageService:
                     if mime in ["image/jpeg", "image/png", "image/webp"]:
                         u = infos[0].get("thumburl") or infos[0].get("url")
                         if u and not u.endswith(".pdf") and not u.endswith(".svg"):
-                            # Strictly require anchor tokens if topic_anchor is present
-                            if anchor_tokens:
-                                if any(tok in p_title for tok in anchor_tokens):
+                            # Strictly require anchor or query subject tokens in file title
+                            if match_tokens:
+                                if any(tok in p_title for tok in match_tokens):
                                     valid_urls.append(u)
                             else:
                                 valid_urls.append(u)

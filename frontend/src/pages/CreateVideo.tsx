@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
-import { Wand2, LayoutTemplate, MonitorPlay, Clock, Mic2, Loader2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Wand2, LayoutTemplate, MonitorPlay, Clock, Mic2, Loader2, Sparkles } from 'lucide-react';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 
 const API_URL = 'http://localhost:8000/api';
 
 export default function CreateVideo() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const loadedTemplate = (location.state as any)?.template || null;
+
   const [topic, setTopic] = useState('');
   const [platform, setPlatform] = useState('YouTube Shorts');
   const [audience, setAudience] = useState('General Audience');
@@ -17,6 +20,22 @@ export default function CreateVideo() {
   const [language, setLanguage] = useState('English');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (loadedTemplate) {
+      const cfg = loadedTemplate.config || {};
+      const scriptOrTitle = cfg.voiceScript || cfg.titleText || loadedTemplate.name || '';
+      if (scriptOrTitle) setTopic(scriptOrTitle);
+      if (loadedTemplate.platform) {
+        setPlatform(loadedTemplate.platform === 'Instagram Post' ? 'Instagram Reels' : loadedTemplate.platform);
+      }
+      if (loadedTemplate.aspectRatio) setAspectRatio(loadedTemplate.aspectRatio);
+      if (loadedTemplate.category === 'Educational') setTone('Educational');
+      else if (loadedTemplate.category === 'Business') setTone('Professional');
+      else if (loadedTemplate.category === 'Marketing' || loadedTemplate.category === 'Product Promotion') setTone('Energetic');
+      else if (loadedTemplate.category === 'Motivational') setTone('Cinematic');
+    }
+  }, [loadedTemplate]);
 
   const handleGenerate = async () => {
     if (!topic.trim()) {
@@ -59,6 +78,27 @@ export default function CreateVideo() {
         <h2 className="text-3xl font-extrabold text-gray-900 mb-2">Create New Video</h2>
         <p className="text-gray-500">Tell us what you want to create, and the AI Director will handle the rest.</p>
       </div>
+
+      {loadedTemplate && (
+        <div className="mb-6 p-4 bg-indigo-50 border border-indigo-200 rounded-2xl flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-xs shrink-0"
+              style={{ backgroundColor: loadedTemplate.config?.accentColor || '#4F46E5' }}
+            >
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="text-xs font-extrabold text-indigo-950">
+                Template Loaded: {loadedTemplate.name} ({loadedTemplate.category})
+              </div>
+              <div className="text-[11px] text-indigo-700 font-medium">
+                {loadedTemplate.platform} ({loadedTemplate.aspectRatio}) • Font: {loadedTemplate.config?.fontFamily || 'Inter'} • Brand: {loadedTemplate.config?.brandName || 'Studio'}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-600 rounded-xl">

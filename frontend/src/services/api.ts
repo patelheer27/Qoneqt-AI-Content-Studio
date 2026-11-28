@@ -222,4 +222,59 @@ export const imageToVideoApi = {
   },
 };
 
+export const recreationApi = {
+  list: async () => {
+    const res = await apiClient.get('/recreation/');
+    return res.data;
+  },
+  create: async (title: string) => {
+    const res = await apiClient.post('/recreation/', { title });
+    return res.data;
+  },
+  get: async (id: number) => {
+    const res = await apiClient.get(`/recreation/${id}`);
+    return res.data;
+  },
+  update: async (id: number, data: { title?: string; timeline?: unknown[]; settings?: Record<string, unknown> }) => {
+    const res = await apiClient.put(`/recreation/${id}`, data);
+    return res.data;
+  },
+  remove: async (id: number) => {
+    const res = await apiClient.delete(`/recreation/${id}`);
+    return res.data;
+  },
+  uploadReference: async (id: number, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await apiClient.post(`/recreation/${id}/reference`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+  uploadClips: async (id: number, files: File[]) => {
+    const form = new FormData();
+    files.forEach((f) => form.append('files', f));
+    const res = await apiClient.post(`/recreation/${id}/clips`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+  removeClip: async (id: number, clipId: string) => {
+    const res = await apiClient.delete(`/recreation/${id}/clips/${clipId}`);
+    return res.data;
+  },
+  analyse: async (id: number) => {
+    const res = await apiClient.post(`/recreation/${id}/analyse`);
+    return res.data;
+  },
+  matchClips: async (id: number) => {
+    const res = await apiClient.post(`/recreation/${id}/match`);
+    return res.data;
+  },
+  render: async (id: number) => {
+    const res = await apiClient.post(`/recreation/${id}/render`);
+    return res.data;
+  },
+};
+
 export default apiClient;

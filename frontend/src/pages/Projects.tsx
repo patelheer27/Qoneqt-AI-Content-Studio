@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { 
   Folder, Search, Filter, MoreVertical, Video, Clock, 
-  CheckCircle2, Sparkles, Share2, Plus, ChevronRight 
+  CheckCircle2, Sparkles, Share2, Plus, ChevronRight, Trash2 
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -13,7 +13,21 @@ export default function Projects() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('All');
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const navigate = useNavigate();
+
+  const handleDeleteProject = async (e: React.MouseEvent, projectId: number) => {
+    e.stopPropagation();
+    setDeletingId(projectId);
+    try {
+      await axios.delete(`${API_URL}/projects/${projectId}`);
+      setProjects(prev => prev.filter(p => p.id !== projectId));
+    } catch (err) {
+      console.error('Failed to delete project:', err);
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   useEffect(() => {
     axios.get(`${API_URL}/projects/`)
@@ -197,16 +211,27 @@ export default function Projects() {
                     )}
                   </div>
 
-                  <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
+                  <div className="pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-blue-600 group-hover:text-blue-700 flex items-center gap-1">
                       Open Project <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                     </span>
 
-                    {project.status === 'Completed' && (
-                      <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Ready
-                      </span>
-                    )}
+                    <div className="flex items-center gap-2.5">
+                      {project.status === 'Completed' && (
+                        <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Ready
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteProject(e, project.id)}
+                        disabled={deletingId === project.id}
+                        title="Delete Project"
+                        className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/70 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

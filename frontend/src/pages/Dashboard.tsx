@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import {
   Video, Folder, Play, Clock, Plus,
   CheckCircle2, Sparkles, Layers,
-  ChevronRight, Share2, ShieldCheck, Image,
-  ArrowRight, Film, Wand2
+  ChevronRight, Share2, ShieldCheck,
+  Film
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -106,13 +106,6 @@ export default function Dashboard() {
         {/* Action Controls */}
         <div className="flex items-center gap-3 shrink-0">
           <Link
-            to="/assets"
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 font-semibold rounded-xl border border-slate-200/90 shadow-2xs transition-all text-sm"
-          >
-            <Image className="w-4 h-4 text-orange-500" />
-            <span>Visual Storyboard</span>
-          </Link>
-          <Link
             to="/create"
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-xs transition-all text-sm"
           >
@@ -120,81 +113,6 @@ export default function Dashboard() {
             <span>Create Video</span>
           </Link>
         </div>
-      </div>
-
-      {/* Studio Creation Hub Cards (Aesthetic Quick Access) */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {/* Card 1: Image to Video */}
-        <Link
-          to="/assets"
-          className="group p-6 bg-white rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-md hover:border-orange-300 transition-all duration-200 flex flex-col justify-between"
-        >
-          <div className="space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 border border-orange-100 flex items-center justify-center group-hover:scale-105 transition-transform">
-              <Image className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900 group-hover:text-orange-600 transition-colors">
-                Visual Storyboard
-              </h3>
-              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Upload your images first, write custom scripts for each scene, and build videos with voice narration & camera motion.
-              </p>
-            </div>
-          </div>
-          <div className="pt-4 mt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-orange-600">
-            <span>Open Visual Storyboard</span>
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </div>
-        </Link>
-
-        {/* Card 2: Multi-Scene Video Generator */}
-        <Link
-          to="/create"
-          className="group p-6 bg-white rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-md hover:border-indigo-300 transition-all duration-200 flex flex-col justify-between"
-        >
-          <div className="space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center group-hover:scale-105 transition-transform">
-              <Wand2 className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">
-                Prompt to Video Engine
-              </h3>
-              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Enter any topic or prompt. The AI scriptwriter crafts full scenes, timing, captions, and ready-to-post hashtags.
-              </p>
-            </div>
-          </div>
-          <div className="pt-4 mt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-indigo-600">
-            <span>Start Generator</span>
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </div>
-        </Link>
-
-        {/* Card 3: Security & Metadata Sanitizer */}
-        <Link
-          to="/security"
-          className="group p-6 bg-white rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-md hover:border-emerald-300 transition-all duration-200 flex flex-col justify-between"
-        >
-          <div className="space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center group-hover:scale-105 transition-transform">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900 group-hover:text-emerald-600 transition-colors">
-                Media Sanitizer & Privacy
-              </h3>
-              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Inspect SHA-256 byte fingerprints, verify content integrity, and strip private camera metadata before publishing.
-              </p>
-            </div>
-          </div>
-          <div className="pt-4 mt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-emerald-600">
-            <span>Security Center</span>
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </div>
-        </Link>
       </div>
 
       {/* Unified Studio Metrics Cards */}
@@ -291,12 +209,6 @@ export default function Dashboard() {
               Start by uploading your images in Visual Storyboard or write a prompt to produce your first high-converting video.
             </p>
             <div className="flex items-center justify-center gap-3">
-              <Link
-                to="/assets"
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs rounded-xl border border-slate-200 shadow-2xs transition-all"
-              >
-                <Image className="w-3.5 h-3.5 text-orange-500" /> Visual Storyboard
-              </Link>
               <Link
                 to="/create"
                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-xs transition-all"
