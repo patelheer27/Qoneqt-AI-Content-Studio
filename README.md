@@ -7,28 +7,32 @@
 
 ## 1. Overview
 
-**Qoneqt AI Content Studio** is an AI video generation studio enhanced with passwordless authentication, media integrity verification, and metadata sanitization:
+**Qoneqt AI Content Studio** is a full-stack AI video creation and recreation studio enhanced with passwordless authentication, media integrity verification, and metadata sanitization:
 
-1. **AI Video Generation Pipeline**:
+1. **AI Video Generation Pipeline (`Create Video`)**:
    - **AI Script & Strategy Generation**: Powered by Groq LLM (`llama-3.3-70b-versatile`).
-   - **AI Voiceover & Speech Synthesis**: High-fidelity narration with Edge-TTS and gTTS.
-   - **Visual Asset Generation**: Full-bleed media processing with Pillow and Pollinations.
-   - **FFmpeg Compositor**: Frame-accurate multi-scene rendering, transitions, and audio synchronization.
-2. **Email + OTP Passwordless Authentication**:
-   - Secure 6-digit cryptographic OTPs with 5-minute expiration, 60-second cooldown, and max-attempt limiting.
-   - Keyed HMAC hash storage (never stored in plaintext).
-   - Automatic first-time user account creation and returning-user session handling.
-   - Configurable SMTP support with a local **Development OTP Demo Mode**.
-3. **Video Integrity Checker**:
-   - Real chunked SHA-256 cryptographic hashing of raw file bytes (memory-safe streaming up to 100 MB).
-   - Byte-level fingerprint calculation and constant-time reference hash verification (`hmac.compare_digest`).
-4. **Video Metadata Sanitizer**:
-   - Deep container and stream metadata inspection using real native **FFprobe**.
-   - Streamlined metadata stripping via **FFmpeg** (`-map_metadata -1 -map_chapters -1 -fflags +bitexact`) without overwriting the original file.
-   - Structured before-and-after comparison table.
-   - Authorized download endpoint for sanitized output files.
-5. **Security & Privacy Center**:
-   - Dedicated dashboard module with real session metrics, security cards, and tools.
+   - **Script-Grounded Visuals**: Topic-anchored & narration-grounded image generation/matching via Pollinations AI and Wikimedia Commons (`image_service.py`).
+   - **AI Voiceover & Speech Synthesis**: High-fidelity narration with Edge-TTS, gTTS, and custom voice audio support.
+   - **FFmpeg Compositor**: Frame-accurate multi-scene rendering, transitions, captions, and aspect-ratio adaptation (`9:16`, `16:9`, `1:1`).
+2. **Visual Storyboard (`Image-to-Video`)**:
+   - Upload your own images, write custom per-scene scripts, choose camera/AI motion, transitions, voice narration or custom audio, and styled captions.
+   - Automatic draft persistence (`localStorage`) preserves uploaded images, scripts, and settings when navigating across sections.
+3. **AI Video Recreation**:
+   - **6-Step Recreation Studio**:
+     1. **Upload Reference Video** (MP4, MOV, WebM, MKV, AVI) with duration, resolution, aspect ratio, and audio detection.
+     2. **AI Reference Analysis**: FFmpeg scene-cut detection (`select='gt(scene,0.28)'`), keyframe extraction, color/brightness/motion analysis, transition detection, and optional Groq Vision descriptions.
+     3. **Upload Your Video Clips**: Multi-clip upload with thumbnails, duration, tags, and inline preview.
+     4. **AI Match & Replace**: Visual histogram + brightness + semantic tag + duration matching, unavailable-clip notifications, manual clip replacement, and drag-and-drop / arrow reordering of user clips (keeping reference scenes in order).
+     5. **Customize Timeline**: Trim, adjust durations, edit text overlays & positions, swap transitions/animations, configure music/audio, and **Undo/Redo**.
+     6. **Export & Compare**: Side-by-side Before-and-After comparison, export in `9:16`, `16:9`, or `1:1` with preserved reference audio, and **My Creations** persistent project management.
+4. **Projects Gallery**:
+   - Search, filter by status, preview, download MP4s, and delete projects (`DELETE /api/projects/{id}`).
+5. **Email + OTP Passwordless Authentication & MFA**:
+   - Secure 6-digit cryptographic OTPs with expiration, resend cooldown, max-attempt limiting, and keyed HMAC hash storage.
+   - TOTP Multi-Factor Authentication (RFC 6238) and configurable SMTP support with **Development OTP Demo Mode**.
+6. **Security & Privacy Center**:
+   - **Video Integrity Checker**: Chunked SHA-256 byte-level hashing and constant-time reference verification (`hmac.compare_digest`).
+   - **Video Metadata Sanitizer**: Native FFprobe inspection and FFmpeg metadata stripping (`-map_metadata -1 -map_chapters -1 -fflags +bitexact`).
 
 ---
 
@@ -40,14 +44,19 @@ Qoneqt_Ai_Content_Studio/
 │   ├── app/
 │   │   ├── models/
 │   │   │   ├── project.py          # Video projects & storyboards
-│   │   │   ├── user.py             # User, OTPRecord, SessionRecord
-│   │   │   └── security.py         # MetadataJob, SecurityLog
+│   │   │   ├── image_to_video.py   # Visual Storyboard projects & jobs
+│   │   │   ├── recreation.py       # AI Video Recreation projects
+│   │   │   ├── user.py             # User, OTPRecord, SessionRecord, MFA
+│   │   │   └── security.py         # MetadataJob, SecurityLog, MalwareScanRecord
 │   │   ├── routes/
-│   │   │   ├── projects.py         # Video generation routes
-│   │   │   ├── auth.py             # OTP request, verify, me, logout
+│   │   │   ├── projects.py         # Video generation, download & delete routes
+│   │   │   ├── image_to_video.py   # Visual Storyboard upload & render routes
+│   │   │   ├── recreation.py       # AI Video Recreation CRUD, analyse, match & render
+│   │   │   ├── auth.py             # OTP request, verify, MFA, me, logout
 │   │   │   └── security.py         # Integrity hash/verify, inspect, sanitize, download
 │   │   ├── schemas/
 │   │   │   ├── project.py
+│   │   │   ├── image_to_video.py
 │   │   │   ├── auth.py
 │   │   │   └── security.py
 │   │   ├── services/
@@ -55,6 +64,9 @@ Qoneqt_Ai_Content_Studio/
 │   │   │   ├── integrity_service.py# Chunked SHA-256 byte streaming
 │   │   │   ├── metadata_service.py # Native FFprobe inspection & FFmpeg sanitization
 │   │   │   ├── llm_service.py      # Groq AI script generator
+│   │   │   ├── image_service.py    # Topic & script-grounded visual fetching
+│   │   │   ├── image_to_video_service.py # Storyboard FFmpeg renderer
+│   │   │   ├── recreation_service.py     # Scene detection, clip matching & recreation
 │   │   │   ├── tts_service.py      # Edge-TTS voice synthesis
 │   │   │   └── video_service.py    # FFmpeg scene compositor
 │   │   ├── config.py               # Pydantic Settings & environment variables
@@ -75,15 +87,17 @@ Qoneqt_Ai_Content_Studio/
 │   │   │   └── AuthContext.tsx     # Session state & auth provider
 │   │   ├── services/
 │   │   │   └── api.ts              # Axios client with session interceptors
+│   │   ├── types/
+│   │   │   └── recreation.ts       # TypeScript types for AI Video Recreation
 │   │   ├── pages/
-│   │   │   ├── Login.tsx           # Passwordless OTP login page
-│   │   │   ├── SecurityCenter.tsx  # Security & Privacy Center (3 feature tabs)
-│   │   │   ├── Dashboard.tsx       # Studio overview & quick action banner
-│   │   │   ├── CreateVideo.tsx     # AI video creation studio
-│   │   │   ├── Projects.tsx        # Project gallery & video downloads
+│   │   │   ├── Login.tsx           # Passwordless OTP & MFA login page
+│   │   │   ├── SecurityCenter.tsx  # Security & Privacy Center
+│   │   │   ├── Dashboard.tsx       # Studio overview & metrics
+│   │   │   ├── CreateVideo.tsx     # AI prompt-to-video creation studio
+│   │   │   ├── Projects.tsx        # Project gallery, downloads & delete
 │   │   │   ├── ProjectDetails.tsx  # Timeline editor & social captions
-│   │   │   ├── Assets.tsx          # Uploaded & generated media assets
-│   │   │   └── Templates.tsx       # Pre-built video templates
+│   │   │   ├── Assets.tsx          # Visual Storyboard (with draft persistence)
+│   │   │   └── VideoRecreation.tsx # 6-step AI Video Recreation & My Creations
 │   │   ├── App.tsx                 # Navigation, branding & auth routing
 │   │   └── App.css
 │   ├── package.json
